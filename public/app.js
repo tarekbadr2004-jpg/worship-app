@@ -19,6 +19,33 @@ function progress(d) {
   return n + COUNTERS.filter(c => done(d, 'c:' + c[0])).length;
 }
 
+// ---------- theme ----------
+const PRESETS = [['','أخضر افتراضي'],['#2b6cb0','أزرق'],['#7b4fb0','بنفسجي'],['#c05621','برتقالي'],['#b83280','وردي'],['#0e7490','تركوازي'],['#8c2f39','عنابي']];
+const themeGet = () => { try { return JSON.parse(localStorage.getItem('w-theme') || '{}'); } catch (e) { return {}; } };
+const themeSet = (t) => { localStorage.setItem('w-theme', JSON.stringify(t)); applyTheme(); render(); };
+function applyTheme() {
+  const t = themeGet(), r = document.documentElement;
+  if (t.mode) r.setAttribute('data-mode', t.mode); else r.removeAttribute('data-mode');
+  if (t.accent) r.style.setProperty('--teal', t.accent); else r.style.removeProperty('--teal');
+}
+applyTheme();
+function themeBox() {
+  const t = themeGet(), box = el('div', 'counter');
+  box.appendChild(el('p', 'muted', '🎨 شكل الجدول — بيتحفظ على جهازك'));
+  const mkRow = (label) => { const p = el('p', 'muted', label); p.style.margin = '6px 0 2px'; box.appendChild(p); return el('div', 'chips'); };
+  const mc = mkRow('الوضع:');
+  [['', 'تلقائي'], ['light', 'فاتح'], ['dark', 'داكن']].forEach(m => { const b = el('button', 'chip' + ((t.mode || '') === m[0] ? ' on' : ''), m[1]); b.onclick = () => themeSet({ ...themeGet(), mode: m[0] }); mc.appendChild(b); });
+  box.appendChild(mc);
+  const sc = mkRow('اللون الأساسي:');
+  PRESETS.forEach(p => { const b = el('button', 'sw' + (t.accent === p[0] ? ' on' : '')); b.style.background = p[0] || '#1f7a67'; b.title = p[1]; b.onclick = () => themeSet({ ...themeGet(), accent: p[0] }); sc.appendChild(b); });
+  const cst = el('button', 'sw cst' + (t.accent && !PRESETS.some(p => p[0] === t.accent) ? ' on' : '')); cst.title = 'لون مخصص';
+  const cp = el('input'); cp.type = 'color'; cp.value = t.accent || '#1f7a67'; cp.title = 'اختار لونك';
+  cp.onchange = () => themeSet({ ...themeGet(), accent: cp.value });
+  cst.onclick = () => cp.click();
+  sc.append(cst, cp); box.appendChild(sc);
+  return box;
+}
+
 // ---------- data ----------
 async function flush() {
   const key = 'w-dirty-' + today();
@@ -65,6 +92,7 @@ async function checkMissed() {
   const n = data && data[0]; if (!n) return;
   if (n.id > Number(localStorage.getItem('w-seen-' + me.id) || 0) && Date.now() - new Date(n.created_at).getTime() < 12 * 3600e3) showNudge(n);
 }
+const nudgedRecently = label => Date.now() - Number(localStorage.getItem('w-n-' + label) || 0) < 10 * 60e3;
 async function sendNudge(label) {
   const k = 'w-n-' + label, last = Number(localStorage.getItem(k) || 0);
   if (Date.now() - last < 10 * 60e3) { banner = 'اتبعت تذكير بنفس العبادة من شوية، استنى ١٠ دقايق'; return render(); }
@@ -134,7 +162,7 @@ function dayView(p, d, editable) {
   const mut = fn => { fn(days.me); saveMine(); render(); };
   const title = (text, key, cls) => {
     const t = el('div', cls || 'rt'); t.appendChild(el('span', '', text));
-    if (!editable && partner && !done(d, key)) { const b = el('button', 'bell', '🔔'); b.setAttribute('aria-label', 'ذكّر بـ ' + text); b.onclick = () => sendNudge(text); t.appendChild(b); }
+    if (!editable && partner) { const b = el('button', 'bell' + (nudgedRecently(text) ? ' sent' : ''), '🔔'); b.setAttribute('aria-label', 'ذكّر بـ ' + text); b.onclick = () => sendNudge(text); t.appendChild(b); }
     return t;
   };
   const chips = (text, key, opts, get, set, cls) => {
@@ -162,8 +190,9 @@ function dayView(p, d, editable) {
       const a = el('div', 'line');
       const plus = el('button', 'plus', '+١'); plus.disabled = comp; plus.onclick = () => { if (navigator.vibrate) navigator.vibrate(15); mut(x => { x.counters[c[0]] = Math.min(TARGET, x.counters[c[0]] + 1); }); };
       const mi = el('button', 'chip', '−١'); mi.disabled = v === 0; mi.onclick = () => mut(x => { x.counters[c[0]] = Math.max(0, x.counters[c[0]] - 1); });
+      const th = el('button', 'chip', '+١٠٠٠'); th.disabled = comp; th.title = 'عديتها بسبحة خارجية؟ سجّل الـ ١٠٠٠ مرة واحدة'; th.onclick = () => { if (navigator.vibrate) navigator.vibrate([15, 60, 15]); mut(x => { x.counters[c[0]] = Math.min(TARGET, x.counters[c[0]] + TARGET); }); };
       const rs = el('button', 'chip', 'تصفير'); rs.disabled = v === 0; rs.onclick = () => mut(x => { x.counters[c[0]] = 0; });
-      a.append(plus, mi, rs); box.appendChild(a);
+      a.append(plus, mi, th, rs); box.appendChild(a);
     }
     col.appendChild(box);
   });
@@ -180,11 +209,12 @@ function render() {
   const tabs = el('div', 'tabs');
   ['me', 'partner'].forEach(k => { const b = el('button', 'btn' + (tab === k ? ' on' : ''), names[k]); b.onclick = () => { tab = k; render(); }; tabs.appendChild(b); });
   root.appendChild(tabs);
-  if (tab === 'partner') root.appendChild(el('p', 'muted', 'للمشاهدة فقط. اضغط 🔔 جنب أي عبادة لسه ما اتعملتش عشان تفكّره.'));
+  if (tab === 'partner') root.appendChild(el('p', 'muted', 'للمشاهدة فقط. اضغط 🔔 جنب أي عبادة عشان تفكّر شريكك.'));
   root.appendChild(dayView(tab, tab === 'me' ? days.me : days.partner, tab === 'me'));
   const f = el('div', 'line'); f.style.marginTop = '24px';
   if (isIOS && !standalone) f.appendChild(el('p', 'muted', 'على iPhone: ضيف التطبيق للشاشة الرئيسية (Share ثم Add to Home Screen) عشان الإشعارات تشتغل.'));
   else if ('Notification' in window && Notification.permission !== 'granted') { const b = el('button', 'btn pri', 'فعّل الإشعارات'); b.onclick = enablePush; f.appendChild(b); }
+  f.appendChild(themeBox());
   f.appendChild(outBtn()); root.appendChild(f);
 }
 
