@@ -25,7 +25,7 @@ body{background:var(--sand);color:var(--ink);font-family:"Segoe UI",Tahoma,Arial
 .card{max-width:720px;margin:0 auto;background:var(--page);padding:20px;min-height:100vh}
 h1{font-size:24px;margin:0 0 4px}h2{font-size:19px;margin:22px 0 4px}
 .muted{color:var(--ink2);font-size:12px}
-input{font:inherit;width:100%;padding:12px 14px;margin:6px 0;border-radius:12px;border:1.5px solid var(--line);background:var(--soft);color:var(--ink)}
+input,select{font:inherit;width:100%;padding:12px 14px;margin:6px 0;border-radius:12px;border:1.5px solid var(--line);background:var(--soft);color:var(--ink)}
 input[type=color]{width:auto;padding:2px;height:38px;cursor:pointer}
 .btn,.chip{font:inherit;font-size:13px;padding:8px 14px;min-height:40px;border-radius:999px;border:1.5px solid var(--line);background:var(--page);color:var(--ink);cursor:pointer}
 .btn.pri{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:700}
@@ -50,6 +50,11 @@ input[type=color]{width:auto;padding:2px;height:38px;cursor:pointer}
 .sw{width:36px;height:36px;border-radius:50%;border:2.5px solid var(--line);cursor:pointer;padding:0;flex:none}
 .sw.on{border-color:var(--ink);transform:scale(1.12)}
 .sw.cst{background:conic-gradient(#e53e3e,#ecc94b,#38a169,#3182ce,#805ad5,#e53e3e)}
+.qline{display:flex;gap:8px}.qline select{flex:2;min-width:0}.qline input{flex:1;min-width:0}
+.calgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:10px}
+.calh{text-align:center;font-size:12px;color:var(--ink2)}
+.cal{min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--page);color:var(--ink);font:inherit;font-size:13px;cursor:pointer;padding:0}
+.cal.full{color:#fff}.cal.today{border:2.5px solid var(--teal)}.cal.sel{outline:2px solid var(--ink);outline-offset:1px}.cal:disabled{opacity:.3;cursor:default}
 </style>
 </head>
 <body>
