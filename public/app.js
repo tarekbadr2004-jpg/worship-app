@@ -195,9 +195,11 @@ function dayView(p, d, editable, date) {
     opts.forEach(o => { const b = el('button', 'chip ' + (cls || o[0]) + (get() === o[0] ? ' on' : ''), o[1]); b.disabled = !editable; b.onclick = () => mut(x => set(x, get() === o[0] ? '' : o[0])); c.appendChild(b); });
     r.append(title(text, key), c); col.appendChild(r);
   };
-  const check = (text, key) => {
-    const r = el('div', 'row'), b = el('button', 'btn' + (d[key] ? ' pri' : ''), d[key] ? 'تم ✓' : 'لسه'); b.style.alignSelf = 'flex-start'; b.disabled = !editable;
-    b.onclick = () => mut(x => { x[key] = !x[key]; }); r.append(title(text, key), b); col.appendChild(r);
+  const check = (text, key, read) => {
+    const r = el('div', 'row'), ln = el('div', 'line'), b = el('button', 'btn' + (d[key] ? ' pri' : ''), d[key] ? 'تم ✓' : 'لسه'); b.disabled = !editable;
+    b.onclick = () => mut(x => { x[key] = !x[key]; }); ln.appendChild(b);
+    if (read && editable) { const rb = el('button', 'btn', '📖 اقرأ الأذكار'); rb.onclick = () => showAdhkar(key, date); ln.appendChild(rb); }
+    r.append(title(text, key), ln); col.appendChild(r);
   };
   const quranRow = () => {
     const q = d.quran, r = el('div', 'row');
@@ -220,8 +222,8 @@ function dayView(p, d, editable, date) {
   col.appendChild(el('h2', '', 'الصلوات'));
   PRAYERS.forEach(pr => chips(pr[1], 'p:' + pr[0], POPTS, () => d.prayers[pr[0]], (x, v) => { x.prayers[pr[0]] = v; }));
   col.appendChild(el('h2', '', 'الأذكار والقرآن'));
-  check('أذكار الصباح', 'sabah'); chips('ورد القرآن', 'wird', WIRD, () => d.wird, (x, v) => { x.wird = v; }, 'wird'); quranRow();
-  check('أذكار المساء', 'masaa'); check('قيام الليل', 'qiyam');
+  check('أذكار الصباح', 'sabah', true); chips('ورد القرآن', 'wird', WIRD, () => d.wird, (x, v) => { x.wird = v; }, 'wird'); quranRow();
+  check('أذكار المساء', 'masaa', true); check('قيام الليل', 'qiyam');
   if (isFast(date)) check(dowOf(date) === 1 ? 'صيام يوم الاثنين' : 'صيام يوم الخميس', 'siyam');
   col.appendChild(el('h2', '', 'الأذكار العددية'));
   COUNTERS.forEach(c => {
@@ -240,6 +242,21 @@ function dayView(p, d, editable, date) {
     col.appendChild(box);
   });
   return col;
+}
+
+function showAdhkar(key, date) {
+  const old = document.getElementById('adhkar-viewer'); if (old) old.remove();
+  const v = el('div', 'viewer'); v.id = 'adhkar-viewer';
+  const zs = [100, 160, 240, 340]; let zi = 0;
+  const wrap = el('div', 'vscroll'), img = el('img'); img.src = 'adhkar.jpg'; img.alt = 'أذكار الصباح والمساء'; wrap.appendChild(img);
+  const apply = () => { img.style.width = zs[zi] + '%'; };
+  const close = () => { v.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  const bar = el('div', 'vbar');
+  const mk = (t, fn) => { const b = el('button', 'btn', t); b.onclick = fn; return b; };
+  bar.append(mk('إغلاق ✕', close), mk('＋', () => { zi = Math.min(zs.length - 1, zi + 1); apply(); }), mk('－', () => { zi = Math.max(0, zi - 1); apply(); }));
+  if (!norm(cache.me[date])[key]) { const dn = el('button', 'btn pri', 'خلصت ✓'); dn.onclick = () => { const x = norm(cache.me[date]); x[key] = true; cache.me[date] = x; saveMine(date); close(); render(); }; bar.appendChild(dn); }
+  v.append(bar, wrap); document.body.appendChild(v); document.addEventListener('keydown', onKey); apply();
 }
 
 function calView(who) {
