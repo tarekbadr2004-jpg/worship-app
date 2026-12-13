@@ -2,7 +2,8 @@ const sb = supabase.createClient(CFG.URL, CFG.KEY);
 const root = document.getElementById('app');
 const PRAYERS = [['fajr','الفجر'],['dhuhr','الظهر'],['asr','العصر'],['maghrib','المغرب'],['isha','العشاء']];
 const POPTS = [['takbir','تكبيرة الإحرام'],['ontime','في وقتها'],['qada','قضاء'],['missed','فاتتني']];
-const WIRD = [['1','صفحة'],['2','صفحتان'],['5','٥ صفحات'],['rub3','ربع حزب'],['nusf','نصف حزب'],['juz','جزء']];
+const WIRD = [['1','صفحة'],['2','صفحتان'],['rub3','ربع حزب'],['3','٣ صفحات'],['4','٤ صفحات'],['5','٥ صفحات'],['nusf','نصف حزب'],['6','٦ صفحات'],['7','٧ صفحات'],['8','٨ صفحات'],['9','٩ صفحات'],['hizb','حزب (١٠ صفحات)'],['hizb15','حزب ونصف'],['juz','جزء (٢٠ صفحة)'],['juz1h','جزء ونصف'],['juz2','جزءان'],['juz2h','جزءان ونصف'],['juz3','٣ أجزاء'],['juz4','٤ أجزاء'],['juz5','٥ أجزاء'],['juz10','١٠ أجزاء'],['half','نصف ختمة (١٥ جزء)'],['khatma','ختمة كاملة'],['other','غير ذلك (اكتب بنفسك)']];
+const wirdLabel = d => d.wird === 'other' ? (d.wirdText || 'غير ذلك') : ((WIRD.find(w => w[0] === d.wird) || [])[1] || '');
 const COUNTERS = [['istighfar','ألف استغفار','أستغفر الله العظيم وأتوب إليه'],['salawat','ألف صلاة على النبي ﷺ','اللهم صلِّ وسلم على نبينا محمد'],['hawqala','ألف حوقلة','لا حول ولا قوة إلا بالله']];
 const TARGET = 1000;
 const SURAHS = ['الفاتحة','البقرة','آل عمران','النساء','المائدة','الأنعام','الأعراف','الأنفال','التوبة','يونس','هود','يوسف','الرعد','إبراهيم','الحجر','النحل','الإسراء','الكهف','مريم','طه','الأنبياء','الحج','المؤمنون','النور','الفرقان','الشعراء','النمل','القصص','العنكبوت','الروم','لقمان','السجدة','الأحزاب','سبأ','فاطر','يس','الصافات','ص','الزمر','غافر','فصلت','الشورى','الزخرف','الدخان','الجاثية','الأحقاف','محمد','الفتح','الحجرات','ق','الذاريات','الطور','النجم','القمر','الرحمن','الواقعة','الحديد','المجادلة','الحشر','الممتحنة','الصف','الجمعة','المنافقون','التغابن','الطلاق','التحريم','الملك','القلم','الحاقة','المعارج','نوح','الجن','المزمل','المدثر','القيامة','الإنسان','المرسلات','النبأ','النازعات','عبس','التكوير','الانفطار','المطففين','الانشقاق','البروج','الطارق','الأعلى','الغاشية','الفجر','البلد','الشمس','الليل','الضحى','الشرح','التين','العلق','القدر','البينة','الزلزلة','العاديات','القارعة','التكاثر','العصر','الهمزة','الفيل','قريش','الماعون','الكوثر','الكافرون','النصر','المسد','الإخلاص','الفلق','الناس'];
@@ -17,7 +18,7 @@ const arNum = n => n.toLocaleString('ar-EG');
 const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const today = () => ymd(new Date());
 const vd = () => viewDay || today();
-const empty = () => ({ prayers: { fajr: '', dhuhr: '', asr: '', maghrib: '', isha: '' }, sabah: false, masaa: false, qiyam: false, siyam: false, wird: '', quran: { surah: '', ayah: '' }, counters: { istighfar: 0, salawat: 0, hawqala: 0 } });
+const empty = () => ({ prayers: { fajr: '', dhuhr: '', asr: '', maghrib: '', isha: '' }, sabah: false, masaa: false, qiyam: false, siyam: false, wird: '', wirdText: '', quran: { surah: '', ayah: '' }, counters: { istighfar: 0, salawat: 0, hawqala: 0 } });
 function norm(d) { const e = empty(); if (!d) return e; return { ...e, ...d, prayers: { ...e.prayers, ...(d.prayers || {}) }, counters: { ...e.counters, ...(d.counters || {}) }, quran: { ...e.quran, ...(d.quran || {}) } }; }
 const done = (d, k) => k.startsWith('p:') ? d.prayers[k.slice(2)] !== '' : k.startsWith('c:') ? d.counters[k.slice(2)] >= TARGET : k === 'wird' ? d.wird !== '' : !!d[k];
 function progress(d, date) {
@@ -201,6 +202,22 @@ function dayView(p, d, editable, date) {
     if (read && editable) { const rb = el('button', 'btn', '📖 اقرأ الأذكار'); rb.onclick = () => showAdhkar(key, date); ln.appendChild(rb); }
     r.append(title(text, key), ln); col.appendChild(r);
   };
+  const wirdRow = () => {
+    const r = el('div', 'row');
+    r.appendChild(title('ورد القرآن النهارده'.replace('النهارده', isToday ? 'النهارده' : 'في اليوم ده'), 'wird'));
+    if (editable) {
+      const sel = el('select'); sel.setAttribute('aria-label', 'كام قريت');
+      const o0 = el('option', '', 'خلصت قد إيه؟'); o0.value = ''; sel.appendChild(o0);
+      WIRD.forEach(w => { const o = el('option', '', w[1]); o.value = w[0]; if (d.wird === w[0]) o.selected = true; sel.appendChild(o); });
+      sel.onchange = () => mut(x => { x.wird = sel.value; if (sel.value !== 'other') x.wirdText = ''; });
+      r.appendChild(sel);
+      if (d.wird === 'other') {
+        const t = el('input'); t.type = 'text'; t.placeholder = 'مثلاً: ٣ أجزاء وربع'; t.value = d.wirdText || '';
+        t.onchange = () => mut(x => { x.wirdText = t.value.trim(); }); r.appendChild(t);
+      }
+    } else r.appendChild(el('div', 'muted', d.wird ? 'قرأ: ' + wirdLabel(d) : 'لسه ما سجّلش'));
+    col.appendChild(r);
+  };
   const quranRow = () => {
     const q = d.quran, r = el('div', 'row');
     r.appendChild(el('div', 'rt', '📖 وقفت فين في القرآن؟'));
@@ -217,12 +234,20 @@ function dayView(p, d, editable, date) {
       const ls = !q.surah ? lastStop(date) : null;
       if (ls) { const h = el('div', 'line'); h.append(el('span', 'muted', 'آخر وقفة مسجّلة: ' + stopText(ls)), (() => { const b = el('button', 'chip', 'كمّل من هنا'); b.onclick = () => mut(x => { x.quran = { ...ls }; }); return b; })()); r.appendChild(h); }
     } else r.appendChild(el('div', 'muted', q.surah ? 'وقف عند ' + stopText(q) : 'لسه ما سجّلش وقفة'));
+    if (q.surah) {
+      const ay = q.ayah || '1', ln = el('div', 'line');
+      const lk = (t, href) => { const a = el('a', 'btn', t); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; };
+      const cp = el('button', 'btn', '📋 انسخ الوقفة');
+      cp.onclick = () => { const txt = stopText(q); (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => { banner = 'اتنسخت: ' + txt; render(); }).catch(() => { banner = 'الوقفة: ' + txt; render(); }); };
+      ln.append(lk('📖 افتح مكاني في المصحف', 'https://tanzil.net/#' + q.surah + ':' + ay), lk('Quran.com', 'https://quran.com/' + q.surah + '/' + ay), cp);
+      r.appendChild(ln);
+    }
     col.appendChild(r);
   };
   col.appendChild(el('h2', '', 'الصلوات'));
   PRAYERS.forEach(pr => chips(pr[1], 'p:' + pr[0], POPTS, () => d.prayers[pr[0]], (x, v) => { x.prayers[pr[0]] = v; }));
   col.appendChild(el('h2', '', 'الأذكار والقرآن'));
-  check('أذكار الصباح', 'sabah', true); chips('ورد القرآن', 'wird', WIRD, () => d.wird, (x, v) => { x.wird = v; }, 'wird'); quranRow();
+  check('أذكار الصباح', 'sabah', true); wirdRow(); quranRow();
   check('أذكار المساء', 'masaa', true); check('قيام الليل', 'qiyam');
   if (isFast(date)) check(dowOf(date) === 1 ? 'صيام يوم الاثنين' : 'صيام يوم الخميس', 'siyam');
   col.appendChild(el('h2', '', 'الأذكار العددية'));
